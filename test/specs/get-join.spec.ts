@@ -287,7 +287,7 @@ describe('get - request object', () => {
 						},
 					},
 					expected: `
-						SELECT a.id, b.name AS "asset.name"
+						SELECT a.id, b.name AS "asset.name", CASE WHEN b.id IS NOT NULL THEN 1 END AS "asset."
 						FROM activityEvents a
 						LEFT JOIN apps b ON (b.type = ? AND b.id = a.ref_id)
 						LIMIT 5
@@ -301,7 +301,7 @@ describe('get - request object', () => {
 						},
 					},
 					expected: `
-						SELECT a.id, b.name AS "asset$1.name"
+						SELECT a.id, b.name AS "asset$1.name", CASE WHEN b.id IS NOT NULL THEN 1 END AS "asset$1."
 						FROM activityEvents a
 						LEFT JOIN apps b ON (b.type = ? AND b.id = a.ref_id)
 						LIMIT 5
@@ -415,7 +415,7 @@ describe('get - request object', () => {
 		it('should enforce required table joins between deep nested tables', async () => {
 			dare.sql = ({sql}) => {
 				const expected = `
-					SELECT a.id, b.name AS "asset.name"
+					SELECT a.id, b.name AS "asset.name", CASE WHEN b.id IS NOT NULL THEN 1 END AS "asset."
 					FROM activityEvents a
 					LEFT JOIN apps b ON (b.type = ? AND b.id = a.ref_id)
 					LEFT JOIN assetDomains c ON (c.asset_id = b.id)

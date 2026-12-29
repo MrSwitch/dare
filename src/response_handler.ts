@@ -28,11 +28,27 @@ export function responseRowHandler(
 	// Expand row...
 	let item = formatHandler(row, dareInstance);
 
+	// Check the join before generated fields consume their input columns.
+	let missing: Set<object>;
+	for (const {path, key} of this.joinChecks) {
+		for (const target of getNestedObject(item, path)) {
+			if (target[key] === null) {
+				missing ??= new Set();
+				missing.add(target);
+				for (const field of Object.keys(target)) {
+					delete target[field];
+				}
+			} else if (key === '') {
+				delete target[key];
+			}
+		}
+	}
+
 	// Add generate fields for generating fields etc...
 
 	this.generated_fields.forEach(obj => {
 		// Generate the fields handler
-		generatedFieldsHandler({...obj, target: item}, dareInstance);
+		generatedFieldsHandler({...obj, target: item}, dareInstance, missing);
 	});
 
 	// Add custom response_row_handler, for handling the record
@@ -174,6 +190,7 @@ function explodeKeyValue(obj, a, value) {
  * @param obj.target - Obj where the new prop will be appended
  * @param obj.extraFields - List of fields which can be removed from the response
  * @param dareInstance - Dare Instance
+ * @param missing - Unmatched joins that must stay empty
  * @returns Modifies the incoming request with new props
  */
 function generatedFieldsHandler(
@@ -192,8 +209,13 @@ function generatedFieldsHandler(
 		target: Record<string, any>;
 		extraFields?: Array<string>;
 	},
-	dareInstance: Dare
+	dareInstance: Dare,
+	missing: Set<object>
 ): void {
+	if (missing?.has(target)) {
+		return;
+	}
+
 	if (targetAddress.length === 0) {
 		// Get the handler props
 		const props = getHandlerPropsByAddress(field, target, extraFields);
@@ -226,7 +248,8 @@ function generatedFieldsHandler(
 					handler,
 					extraFields,
 				},
-				dareInstance
+				dareInstance,
+				missing
 			);
 		});
 	}
