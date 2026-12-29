@@ -88,6 +88,44 @@ describe(`Dare init tests: options ${Object.keys(options)}`, () => {
 		assert.equal(resp.username, newName);
 	});
 
+	it('returns an empty object for an unmatched many-to-one join', async () => {
+		await dare.post('users', {username: 'visitor'});
+
+		const user = await dare.get('users', [
+			'username',
+			'first_name',
+			{country: ['id', 'code']},
+		]);
+
+		assert.deepStrictEqual(user, {
+			username: 'visitor',
+			first_name: null,
+			country: {},
+		});
+	});
+
+	it('distinguishes an unmatched join from a matched row with only null fields', async () => {
+		const {insertId} = await dare.post('users', {username: 'visitor'});
+		await dare.post('users_email', {
+			user_id: insertId,
+			email: 'a@example.org',
+		});
+
+		const fields = [{users: ['first_name']}];
+		const matched = await dare.get('users_email', fields);
+		const missing = await dare.get(
+			'users_email',
+			fields,
+			{},
+			{
+				join: {users: {username: 'other'}},
+			}
+		);
+
+		assert.deepStrictEqual(matched, {users: {first_name: null}});
+		assert.deepStrictEqual(missing, {users: {}});
+	});
+
 	it('should be able to return nested values', async () => {
 		const teamName = 'A Team';
 

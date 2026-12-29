@@ -391,17 +391,16 @@ function traverse(
 	 * e.g. fields = [action, category, count, ...]
 	 */
 	if (item.fields) {
-		// Yes, believe it or not but some queries do have them...
-		item.fields.map(prepField).forEach(([expression, label]) => {
-			fields.push(
-				field_format(
-					expression,
-					label,
-					sql_alias,
-					item.field_alias_path
-				)
+		const prefix = item.field_alias_path;
+		const selected = item.fields
+			.map(prepField)
+			.map(([expression, label]) =>
+				field_format(expression, label, sql_alias, prefix)
 			);
-		});
+		if (prefix && item.many === false && !item.required_join) {
+			addJoinCheck(item, selected, dareInstance);
+		}
+		fields.push(...selected);
 	}
 
 	// Traverse the next ones...
@@ -486,6 +485,43 @@ function traverse(
 	list.push(item);
 
 	return resp;
+}
+
+function addJoinCheck(
+	item: QueryOptions,
+	fields: FieldDefinition[],
+	dare: Dare
+) {
+	const prefix = item.field_alias_path;
+	const nested = fields.filter(field => field.label?.startsWith(prefix));
+	if (!nested.length || nested.some(field => field.agg)) {
+		return;
+	}
+
+	// A key used in an equality join cannot be NULL on a match.
+	const [column] = Object.keys(item.join_conditions);
+	const key = `${item.sql_alias}.${column}`;
+	const match = nested.find(field => field.expression === key);
+	if (!match) {
+		// A group can represent several rows with different join keys.
+		if (dare.options.groupby) {
+			return;
+		}
+
+		/*
+		 * The requested columns may all be NULL even on a match. Select a
+		 * flag under the empty field name without exposing the key itself.
+		 */
+		fields.push({
+			expression: `CASE WHEN ${key} IS NOT NULL THEN 1 END`,
+			label: prefix,
+		});
+	}
+
+	dare.joinChecks.push({
+		path: prefix.slice(0, -1).split('.'),
+		key: match ? match.label.slice(prefix.length) : '',
+	});
 }
 
 function prepField(field) {

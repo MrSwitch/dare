@@ -513,6 +513,9 @@ export default class Dare {
 	// Capture the generated field functions to run after the request
 	declare generated_fields: any[];
 
+	// Columns that identify matches for optional many-to-one joins
+	joinChecks: {path: string[]; key: string}[] = [];
+
 	// Default options
 	declare options: QueryOptions;
 
@@ -834,6 +837,7 @@ export default class Dare {
 
 		// Set the generate_fields array
 		inst.generated_fields = [];
+		inst.joinChecks = [];
 
 		// Set SQL level states
 		inst.unique_alias_index = 0;

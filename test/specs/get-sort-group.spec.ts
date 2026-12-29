@@ -55,8 +55,12 @@ const limit = 5;
 
 		it('should use the field label', async () => {
 			dare.sql = async ({sql}) => {
+				const match =
+					prop === 'orderby'
+						? ', CASE WHEN c.id IS NOT NULL THEN 1 END AS "users.country."'
+						: '';
 				const expected = `
-					SELECT a.email, DATE(c.created) AS "users.country.date", c.name AS "CountryName"
+					SELECT a.email, DATE(c.created) AS "users.country.date", c.name AS "CountryName"${match}
 					FROM users_email a
 					LEFT JOIN users b ON(b.id = a.user_id)
 					LEFT JOIN country c ON(c.id = b.country_id)

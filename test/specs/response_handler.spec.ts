@@ -37,6 +37,47 @@ describe('response_handler', () => {
 		});
 	});
 
+	it('should clear only unmatched joins and retain falsy values', () => {
+		dare.joinChecks = [
+			{path: ['assoc'], key: 'id'},
+			{path: ['other'], key: 'id'},
+		];
+		const data = dare.response_handler([
+			{
+				name: null,
+				'assoc.id': null,
+				'assoc.name': null,
+				'other.name': null,
+				'other.id': 0,
+				'other.active': false,
+				'other.note': '',
+			},
+		]);
+
+		assert.deepStrictEqual(data, [
+			{
+				name: null,
+				assoc: {},
+				other: {name: null, id: 0, active: false, note: ''},
+			},
+		]);
+	});
+
+	it('should clear unmatched joins inside a collection', () => {
+		dare.joinChecks = [{path: ['collection', 'assoc'], key: 'id'}];
+		const data = dare.response_handler([
+			{
+				'collection[id,assoc.id,assoc.name]':
+					'[[1,null,null],[2,3,null]]',
+			},
+		]);
+
+		assert.deepStrictEqual(data[0].collection, [
+			{id: 1, assoc: {}},
+			{id: 2, assoc: {id: 3, name: null}},
+		]);
+	});
+
 	it('should given a field with an array of fields in the title split the values', async () => {
 		const data = dare.response_handler([
 			{

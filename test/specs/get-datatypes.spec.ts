@@ -75,7 +75,7 @@ describe('get - datatypes', () => {
 
 			dare.execute = async ({sql, values}) => {
 				const expected = `
-					SELECT b.settings AS "users.settings"
+					SELECT b.settings AS "users.settings", CASE WHEN b.id IS NOT NULL THEN 1 END AS "users."
 					FROM users_email a
 					LEFT JOIN users b ON (b.id = a.user_id)
 					LIMIT 1
@@ -126,6 +126,14 @@ describe('get - datatypes', () => {
 	});
 
 	describe('type=function', () => {
+		it('should skip generated fields for a missing join', async () => {
+			dare.execute = async () => [{'users.id': null}];
+
+			const result = await dare.get('users_email', [{users: ['url']}]);
+
+			assert.deepStrictEqual(result, {users: {}});
+		});
+
 		it('should construct a generated function, which can be labelled', async () => {
 			const id = 123;
 
